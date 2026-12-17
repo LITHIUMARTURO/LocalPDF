@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="LocalPDF: editor y censura de PDF 100% local y sin conexión.">
+<meta name="author" content="Claude (IA de Anthropic)">
+<meta name="generator" content="Escrito por Claude, un modelo de IA de Anthropic, en una sesión de Claude Code">
+<title>LocalPDF — Editor y censura de PDF 100% local</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M10 7h9l5 5v13H10z' fill='%23fff'/%3E%3Crect x='12' y='15' width='10' height='3' fill='%23111'/%3E%3Crect x='12' y='20' width='7' height='2' fill='%239aa0ff'/%3E%3C/svg%3E">
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+<noscript><div class="noscript">LocalPDF necesita JavaScript activado. Todo se ejecuta en tu equipo: no se envía nada a internet.</div></noscript>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <span class="brand-name">LocalPDF</span>
+    <span class="pill pill-ok" id="offline-pill" title="Este archivo no puede realizar peticiones de red: la política de seguridad (CSP) del propio documento lo bloquea. Tus PDF se procesan solo en la memoria de este navegador." data-icon="shield">100% local</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="btn-open" data-icon="file-plus" title="Abrir o añadir PDF (Ctrl+O)">Abrir PDF</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="icon-btn" id="btn-undo" data-icon="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled></button>
+    <button class="icon-btn" id="btn-redo" data-icon="redo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer" disabled></button>
+    <button class="icon-btn" id="btn-meta" data-icon="tag" title="Metadatos" aria-label="Metadatos"></button>
+    <button class="icon-btn" id="btn-theme" data-icon="contrast" title="Tema: automático" aria-label="Cambiar tema"></button>
+    <button class="icon-btn" id="btn-help" data-icon="help" title="Ayuda y atajos" aria-label="Ayuda"></button>
+    <button class="btn primary" id="btn-export" data-icon="download" title="Exportar PDF (Ctrl+S)" disabled>Exportar PDF</button>
+  </div>
+</header>
+
+<nav class="toolbar" id="toolbar" aria-label="Acciones de página" hidden>
+  <div class="tb-group">
+    <button class="btn sm ghost" id="tb-select-all" data-icon="check-square" title="Seleccionar todas (Ctrl+A)">Todas</button>
+    <button class="btn sm ghost" id="tb-select-none" title="Quitar selección (Esc)">Ninguna</button>
+    <span class="sel-count" id="sel-count" aria-live="polite">0 seleccionadas</span>
+  </div>
+  <div class="tb-group" id="tb-page-actions">
+    <button class="icon-btn sm" data-bulk="rotl" data-icon="rotate-ccw" title="Girar 90° a la izquierda (Shift+R)" aria-label="Girar a la izquierda"></button>
+    <button class="icon-btn sm" data-bulk="rotr" data-icon="rotate-cw" title="Girar 90° a la derecha (R)" aria-label="Girar a la derecha"></button>
+    <button class="icon-btn sm" data-bulk="left" data-icon="arrow-left" title="Mover antes (Alt+←)" aria-label="Mover antes"></button>
+    <button class="icon-btn sm" data-bulk="right" data-icon="arrow-right" title="Mover después (Alt+→)" aria-label="Mover después"></button>
+    <button class="icon-btn sm" data-bulk="dup" data-icon="copy" title="Duplicar" aria-label="Duplicar"></button>
+    <button class="icon-btn sm danger" data-bulk="del" data-icon="trash" title="Eliminar (Supr)" aria-label="Eliminar"></button>
+  </div>
+  <div class="tb-group">
+    <button class="btn sm" id="tb-search" data-icon="search-redact" title="Buscar texto (DNI, emails, IBAN…) y censurarlo en bloque">Buscar y censurar</button>
+    <button class="btn sm" id="tb-extract" data-icon="extract" title="Crear un PDF nuevo solo con las páginas seleccionadas">Extraer selección</button>
+    <button class="btn sm" id="tb-split" data-icon="scissors" title="Dividir el documento en varios PDF">Dividir</button>
+  </div>
+  <div class="tb-group tb-right">
+    <label class="zoom-ctl" title="Tamaño de miniaturas"><span data-icon="grid" aria-hidden="true"></span><input type="range" id="thumb-size" min="110" max="300" step="10" value="170" aria-label="Tamaño de miniaturas"></label>
+    <button class="btn sm ghost" id="tb-add" data-icon="plus" title="Añadir más PDF (se unen al final)">Añadir</button>
+    <button class="btn sm ghost danger" id="tb-close" data-icon="x" title="Cerrar todo y borrar de memoria">Cerrar todo</button>
+  </div>
+</nav>
+
+<main id="main">
+  <section class="empty" id="empty">
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Elegir archivos PDF">
+      <div class="dz-icon" data-icon="file-plus" aria-hidden="true"></div>
+      <h1>Suelta aquí tus PDF</h1>
+      <p>o <span class="link">elige archivos</span> de tu equipo. Puedes cargar varios para unirlos.</p>
+      <p class="dz-privacy"><span data-icon="lock" aria-hidden="true"></span> Los archivos nunca salen de este navegador. Sin servidores, sin telemetría, sin almacenamiento persistente.</p>
+    </div>
+    <ul class="features">
+      <li><span class="f-ico" data-icon="redact"></span><div><b>Censura real</b><span>Las páginas censuradas se rasterizan: el texto oculto es irrecuperable.</span></div></li>
+      <li><span class="f-ico" data-icon="layers"></span><div><b>Unir, dividir y ordenar</b><span>Reordena arrastrando, gira, elimina o extrae páginas.</span></div></li>
+      <li><span class="f-ico" data-icon="signature"></span><div><b>Firmar y rellenar</b><span>Firma a mano alzada, imágenes PNG y cuadros de texto.</span></div></li>
+      <li><span class="f-ico" data-icon="eraser"></span><div><b>Limpia metadatos</b><span>Elimina autor, creador, fechas, XMP y JavaScript incrustado.</span></div></li>
+    </ul>
+  </section>
+  <section class="grid" id="grid" role="list" aria-label="Páginas" hidden></section>
+</main>
+
+<footer class="filesbar" id="filesbar" hidden></footer>
+
+<input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
+<input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+<input type="file" id="sign-image-input" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+
+<div class="drop-overlay" id="drop-overlay" hidden><div><span data-icon="file-plus"></span>Suelta los PDF para añadirlos</div></div>
+
+<!-- ======================= Editor ======================= -->
+<div class="editor" id="editor" role="dialog" aria-modal="true" aria-label="Editor de página" hidden>
+  <div class="ed-top">
+    <div class="ed-left">
+      <button class="btn ghost" id="ed-close" data-icon="arrow-left" title="Volver a las páginas (Esc)">Páginas</button>
+      <div class="ed-pager">
+        <button class="icon-btn sm" id="ed-prev" data-icon="chev-left" title="Página anterior (RePág)" aria-label="Página anterior"></button>
+        <span id="ed-pagelabel">Página 1 / 1</span>
+        <button class="icon-btn sm" id="ed-next" data-icon="chev-right" title="Página siguiente (AvPág)" aria-label="Página siguiente"></button>
+      </div>
+    </div>
+    <div class="ed-tools" role="toolbar" aria-label="Herramientas">
+      <button class="tool" data-tool="select" data-icon="pointer" title="Seleccionar y mover (V)">Mover</button>
+      <button class="tool" data-tool="redact" data-icon="redact" title="Censurar: arrastra para tapar un área (C)">Censurar</button>
+      <button class="tool" data-tool="text" data-icon="type" title="Texto: haz clic donde quieras escribir (T)">Texto</button>
+      <button class="tool" id="ed-sign" data-icon="signature" title="Dibujar o subir una firma (F)">Firma</button>
+      <button class="tool" id="ed-image" data-icon="image" title="Insertar imagen PNG/JPG (I)">Imagen</button>
+    </div>
+    <div class="ed-right">
+      <button class="icon-btn sm" id="ed-undo" data-icon="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"></button>
+      <button class="icon-btn sm" id="ed-redo" data-icon="redo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"></button>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="icon-btn sm" id="ed-zoom-out" data-icon="zoom-out" title="Alejar (-)" aria-label="Alejar"></button>
+      <button class="btn sm ghost zoom-label" id="ed-zoom-fit" title="Ajustar a la ventana (0)">100%</button>
+      <button class="icon-btn sm" id="ed-zoom-in" data-icon="zoom-in" title="Acercar (+)" aria-label="Acercar"></button>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="btn primary" id="ed-done" data-icon="check">Listo</button>
+    </div>
+  </div>
+  <div class="ed-props" id="ed-props">
+    <div class="props-group" id="props-text">
+      <label>Fuente
+        <select id="p-font">
+          <option value="helv">Helvetica</option>
+          <option value="times">Times</option>
+          <option value="cour">Courier</option>
+        </select>
+      </label>
+      <label>Tamaño <input type="number" id="p-size" min="4" max="144" step="1" value="12"> pt</label>
+      <label class="color-lbl">Color <input type="color" id="p-color" value="#000000"></label>
+      <label class="chk"><input type="checkbox" id="p-bold"> Negrita</label>
+    </div>
+    <div class="props-group" id="props-item" hidden>
+      <button class="btn sm ghost" id="p-dup" data-icon="copy">Duplicar</button>
+      <button class="btn sm ghost danger" id="p-del" data-icon="trash">Eliminar</button>
+    </div>
+    <div class="props-hint" id="ed-hint"></div>
+    <div class="props-badge" id="ed-redact-note" hidden><span data-icon="shield"></span> Esta página se exportará rasterizada: el contenido bajo los bloques negros se destruye.</div>
+  </div>
+  <div class="ed-stage" id="ed-stage">
+    <div class="ed-page" id="ed-page">
+      <canvas id="ed-canvas" aria-label="Vista de la página"></canvas>
+      <div class="ed-overlay" id="ed-overlay"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= Dialogs ======================= -->
+<dialog class="dlg" id="dlg-export" aria-labelledby="exp-title">
+  <form method="dialog" class="dlg-body">
+    <h2 id="exp-title"><span data-icon="download"></span> Exportar PDF</h2>
+    <label class="field">Nombre del archivo
+      <input type="text" id="exp-name" value="documento_editado.pdf" spellcheck="false" autocomplete="off">
+    </label>
+    <fieldset class="field">
+      <legend>Páginas</legend>
+      <label class="radio"><input type="radio" name="exp-scope" value="all" checked> Todas (<span id="exp-count-all">0</span>)</label>
+      <label class="radio"><input type="radio" name="exp-scope" value="selected" id="exp-scope-sel"> Solo seleccionadas (<span id="exp-count-sel">0</span>)</label>
+    </fieldset>
+    <fieldset class="field">
+      <legend>Privacidad</legend>
+      <label class="chk"><input type="checkbox" id="exp-clean"> Eliminar todos los metadatos (título, autor, creador, productor, fechas, XMP)</label>
+      <p class="note">Siempre se eliminan JavaScript, acciones automáticas, miniaturas incrustadas y objetos huérfanos.</p>
+    </fieldset>
+    <fieldset class="field" id="exp-redact-box">
+      <legend>Páginas censuradas</legend>
+      <p class="note" id="exp-redact-summary"></p>
+      <div class="row">
+        <label>Resolución
+          <select id="exp-dpi">
+            <option value="150">150 ppp (ligero)</option>
+            <option value="200">200 ppp</option>
+            <option value="300" selected>300 ppp (alta)</option>
+            <option value="400">400 ppp (máxima)</option>
+          </select>
+        </label>
+        <label>Formato
+          <select id="exp-format">
+            <option value="flate" selected>Sin pérdida (nitidez máxima)</option>
+            <option value="jpeg">JPEG (archivo más pequeño)</option>
+          </select>
+        </label>
+      </div>
+    </fieldset>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel">Cancelar</button>
+      <button class="btn primary" id="exp-go" value="ok" data-icon="download">Exportar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-result" aria-labelledby="res-title">
+  <form method="dialog" class="dlg-body">
+    <h2 id="res-title"><span data-icon="check"></span> PDF exportado</h2>
+    <div id="res-content"></div>
+    <div class="dlg-actions">
+      <button class="btn ghost" id="res-again" value="again" data-icon="download">Descargar de nuevo</button>
+      <button class="btn primary" value="ok">Cerrar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-meta" aria-labelledby="meta-title">
+  <form method="dialog" class="dlg-body">
+    <h2 id="meta-title"><span data-icon="tag"></span> Metadatos</h2>
+    <p class="note" id="meta-status"></p>
+    <div class="meta-grid">
+      <label class="field">Título <input type="text" id="m-title" autocomplete="off"></label>
+      <label class="field">Autor <input type="text" id="m-author" autocomplete="off"></label>
+      <label class="field">Asunto <input type="text" id="m-subject" autocomplete="off"></label>
+      <label class="field">Palabras clave <input type="text" id="m-keywords" autocomplete="off"></label>
+      <label class="field">Creador (aplicación) <input type="text" id="m-creator" autocomplete="off"></label>
+      <label class="field">Productor <input type="text" id="m-producer" autocomplete="off"></label>
+    </div>
+    <p class="note" id="meta-dates"></p>
+    <div class="dlg-actions spread">
+      <button class="btn danger" type="button" id="meta-clean" data-icon="eraser">Limpiar todos los metadatos</button>
+      <span>
+        <button class="btn ghost" value="cancel">Cancelar</button>
+        <button class="btn primary" id="meta-save" value="ok">Guardar</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg wide" id="dlg-search" aria-labelledby="search-title">
+  <form method="dialog" class="dlg-body">
+    <h2 id="search-title"><span data-icon="search-redact"></span> Buscar y censurar</h2>
+    <div class="search-row">
+      <input type="search" id="s-query" placeholder="Texto a censurar, p. ej. un nombre, DNI o importe" spellcheck="false" autocomplete="off">
+      <button class="btn" type="button" id="s-run" data-icon="search">Buscar</button>
+    </div>
+    <div class="chips" id="s-presets">
+      <span class="note">Patrones:</span>
+      <button type="button" class="chip" data-preset="email">Emails</button>
+      <button type="button" class="chip" data-preset="dni">DNI / NIE</button>
+      <button type="button" class="chip" data-preset="phone">Teléfonos</button>
+      <button type="button" class="chip" data-preset="iban">IBAN</button>
+      <button type="button" class="chip" data-preset="card">Tarjetas</button>
+      <button type="button" class="chip" data-preset="money">Importes</button>
+    </div>
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="s-regex"> Expresión regular</label>
+      <label class="chk"><input type="checkbox" id="s-case"> Distinguir mayúsculas</label>
+      <label class="chk"><input type="checkbox" id="s-onlysel"> Solo páginas seleccionadas</label>
+    </div>
+    <div class="s-results" id="s-results"><p class="note">Las coincidencias aparecerán aquí para que las revises antes de censurarlas. Funciona con PDF que contienen texto (no con escaneos sin OCR).</p></div>
+    <div class="dlg-actions spread">
+      <label class="chk" id="s-all-wrap" hidden><input type="checkbox" id="s-all" checked> Marcar todas</label>
+      <span>
+        <button class="btn ghost" value="cancel">Cerrar</button>
+        <button class="btn danger" type="button" id="s-apply" data-icon="redact" disabled>Censurar</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-split" aria-labelledby="split-title">
+  <form method="dialog" class="dlg-body">
+    <h2 id="split-title"><span data-icon="scissors"></span> Dividir documento</h2>
+    <p class="note">Los números de página se refieren al orden actual (<span id="split-total">0</span> páginas). Se descargará un ZIP con un PDF por parte.</p>
+    <label class="radio"><input type="radio" name="split-mode" value="every" checked> Cada <input type="number" id="split-n" min="1" value="1" class="num"> página(s)</label>
+    <label class="radio"><input type="radio" name="split-mode" value="ranges"> Por rangos <input type="text" id="split-ranges" placeholder="1-3, 4, 5-9" class="grow" spellcheck="false"></label>
+    <p class="note" id="split-preview"></p>
+    <label class="field">Prefijo de los archivos <input type="text" id="split-prefix" value="parte" spellcheck="false"></label>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel">Cancelar</button>
+      <button class="btn primary" id="split-go" value="ok" data-icon="scissors">Dividir y descargar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg wide" id="dlg-sign" aria-labelledby="sign-title">
+  <form method="dialog" class="dlg-body">
+    <h2 id="sign-title"><span data-icon="signature"></span> Firma</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="draw" role="tab">Dibujar</button>
+      <button type="button" class="tab" data-tab="upload" role="tab">Subir imagen</button>
+    </div>
+    <div class="tab-panel" data-panel="draw">
+      <div class="pad-wrap"><canvas id="sign-pad" aria-label="Área para dibujar la firma"></canvas><div class="pad-line">Firme aquí</div></div>
+      <div class="row">
+        <span class="swatches" id="sign-colors">
+          <button type="button" class="swatch active" data-color="#111111" style="--c:#111111" aria-label="Negro"></button>
+          <button type="button" class="swatch" data-color="#1d3a8a" style="--c:#1d3a8a" aria-label="Azul"></button>
+          <button type="button" class="swatch" data-color="#b91c1c" style="--c:#b91c1c" aria-label="Rojo"></button>
+        </span>
+        <label>Grosor <input type="range" id="sign-width" min="1" max="8" step="0.5" value="2.5"></label>
+        <button type="button" class="btn sm ghost" id="sign-clear" data-icon="eraser">Borrar</button>
+      </div>
+    </div>
+    <div class="tab-panel" data-panel="upload" hidden>
+      <div class="upload-box">
+        <button type="button" class="btn" id="sign-upload-btn" data-icon="image">Elegir imagen…</button>
+        <label class="chk"><input type="checkbox" id="sign-rmbg" checked> Quitar fondo blanco (para firmas escaneadas o fotografiadas)</label>
+        <div class="sign-preview" id="sign-preview"></div>
+      </div>
+    </div>
+    <div class="saved-sigs" id="saved-sigs-wrap" hidden>
+      <span class="note">Firmas de esta sesión (solo en memoria):</span>
+      <div class="saved-sigs-list" id="saved-sigs"></div>
+    </div>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel">Cancelar</button>
+      <button class="btn primary" type="button" id="sign-insert" data-icon="check">Insertar firma</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-password" aria-labelledby="pw-title">
+  <form method="dialog" class="dlg-body">
+    <h2 id="pw-title"><span data-icon="lock"></span> PDF protegido</h2>
+    <p id="pw-text"></p>
+    <label class="field">Contraseña <input type="password" id="pw-input" autocomplete="off"></label>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel">Omitir archivo</button>
+      <button class="btn primary" value="ok">Abrir</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-confirm" aria-labelledby="cf-title">
+  <form method="dialog" class="dlg-body">
+    <h2 id="cf-title">¿Seguro?</h2>
+    <p id="cf-text"></p>
+    <div class="dlg-actions">
+      <button class="btn ghost" value="cancel">Cancelar</button>
+      <button class="btn danger" value="ok" id="cf-ok">Aceptar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg wide" id="dlg-help" aria-labelledby="help-title">
+  <form method="dialog" class="dlg-body help">
+    <h2 id="help-title"><span data-icon="help"></span> Cómo funciona LocalPDF</h2>
+    <div class="help-cols">
+      <section>
+        <h3>Privacidad</h3>
+        <ul>
+          <li>Todo ocurre en la memoria de este navegador. El archivo incluye una política CSP que <b>bloquea cualquier conexión de red</b>.</li>
+          <li>No hay cookies, <code>localStorage</code> ni telemetría. Al recargar o cerrar la pestaña, todo desaparece.</li>
+          <li><b>Censura real:</b> cada página con bloques negros se convierte en imagen con los bloques quemados en los píxeles. El texto original de esa página no se copia al PDF final.</li>
+        </ul>
+        <h3>Flujo básico</h3>
+        <ol>
+          <li>Abre uno o varios PDF (se unen en el orden en que aparecen).</li>
+          <li>Ordena, gira, duplica o elimina páginas. Doble clic para editar una página.</li>
+          <li>En el editor: <b>Censurar</b> (arrastra), <b>Texto</b> (clic), <b>Firma</b> o <b>Imagen</b>.</li>
+          <li><b>Exportar PDF</b> descarga el resultado y verifica automáticamente la censura.</li>
+        </ol>
+      </section>
+      <section>
+        <h3>Atajos de teclado</h3>
+        <table class="kbd-table">
+          <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Abrir PDF</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Exportar</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Deshacer / rehacer</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Seleccionar todas</td></tr>
+          <tr><td>Clic / <kbd>Ctrl</kbd>+clic / <kbd>Shift</kbd>+clic</td><td>Seleccionar páginas</td></tr>
+          <tr><td><kbd>R</kbd> / <kbd>Shift</kbd>+<kbd>R</kbd></td><td>Girar derecha / izquierda</td></tr>
+          <tr><td><kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Mover selección</td></tr>
+          <tr><td><kbd>Supr</kbd></td><td>Eliminar selección</td></tr>
+          <tr><td><kbd>Intro</kbd> / doble clic</td><td>Editar página</td></tr>
+          <tr><td colspan="2" class="kbd-sub">En el editor</td></tr>
+          <tr><td><kbd>V</kbd> <kbd>C</kbd> <kbd>T</kbd> <kbd>F</kbd> <kbd>I</kbd></td><td>Mover, Censurar, Texto, Firma, Imagen</td></tr>
+          <tr><td>Flechas (+<kbd>Shift</kbd>)</td><td>Desplazar elemento</td></tr>
+          <tr><td><kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd></td><td>Zoom</td></tr>
+          <tr><td><kbd>RePág</kbd> <kbd>AvPág</kbd></td><td>Página anterior / siguiente</td></tr>
+        </table>
+      </section>
+    </div>
+    <p class="note credits"><b>Creado por Claude</b>, un modelo de IA de Anthropic, a partir de una especificación escrita por una persona: todo el código, las pruebas y la documentación los ha escrito la IA.<br>LocalPDF {{APP_VERSION}} · pdf.js {{PDFJS_VERSION}} · pdf-lib {{PDFLIB_VERSION}} · <span id="engine-mode"></span><br>{{LICENSES}}</p>
+    <div class="dlg-actions">
+      <button class="btn primary" value="ok">Entendido</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="progress" id="progress" hidden role="alertdialog" aria-live="assertive" aria-label="Progreso">
+  <div class="progress-card">
+    <div class="spinner" aria-hidden="true"></div>
+    <div class="progress-label" id="progress-label">Procesando…</div>
+    <div class="bar"><div class="bar-fill" id="progress-fill"></div></div>
+    <div class="progress-sub" id="progress-sub"></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- ======================= Inlined dependencies (no network) ======================= -->
+<script type="text/plain" id="lp-pdfjs-worker">{{WORKER}}</script>
+{{BINARIES}}
+<script>{{PDFLIB}}</script>
+<script>{{PDFJS}}</script>
+<script>{{APP}}</script>
+</body>
+</html>
