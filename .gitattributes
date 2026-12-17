@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+# Generated, minified bundle: keep it out of diffs and language statistics.
+dist/local-pdf.html -text -diff linguist-generated=true

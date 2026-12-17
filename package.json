@@ -1,0 +1,18 @@
+{
+  "name": "localpdf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Editor y censurador de PDF 100% local en un único archivo HTML offline",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "fixtures": "python3 tests/make_test_pdfs.py && python3 tests/make_extra_pdfs.py",
+    "test": "node tests/e2e.cjs && python3 tests/verify_output.py tests/output && node tests/e2e-extra.cjs && python3 tests/verify_extra.py tests/output && node tests/negative-control.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "playwright": "1.63.0"
+  }
+}
