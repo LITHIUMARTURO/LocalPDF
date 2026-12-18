@@ -272,7 +272,7 @@ El proyecto se probó **antes de publicarse**, con navegador real y verificació
 Para ejecutarlas, instala estas dependencias (Python 3, poppler-utils):
 
 ```bash
-pip install reportlab pypdf pillow
+pip install reportlab pypdf pillow cryptography
 ```
 
 ```bash

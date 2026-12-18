@@ -17,7 +17,7 @@ npm ci
 ```
 
 ```bash
-pip install reportlab pypdf pillow
+pip install reportlab pypdf pillow cryptography
 ```
 
 ```bash
