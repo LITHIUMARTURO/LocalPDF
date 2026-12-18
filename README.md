@@ -11,7 +11,7 @@ Un solo archivo HTML · sin conexión · sin servidores · sin rastreo.
 ![Un archivo](https://img.shields.io/badge/entrega-1%20archivo%20HTML-informational)
 [![Creado por IA](https://img.shields.io/badge/creado%20por-Claude%20(IA%20de%20Anthropic)-d97757)](docs/AUTORIA-IA.md)
 
-[**⬇️ Descargar `local-pdf.html`**](https://github.com/LITHIUMARTURO/LocalPDF/releases/latest/download/local-pdf.html) ·
+[**⬇️ Descargar `local-pdf.html`**](https://github.com/LITHIUMARTURO/LocalPDF/raw/main/dist/local-pdf.html) ·
 [Cómo funciona la censura](docs/CENSURA.md) ·
 [Arquitectura](docs/ARQUITECTURA.md) ·
 [Pruebas](docs/PRUEBAS.md) ·
@@ -92,7 +92,7 @@ Está pensado para documentos sensibles (contratos, nóminas, expedientes, factu
 
 ## Empezar en 30 segundos
 
-1. **Descarga** [`local-pdf.html`](https://github.com/LITHIUMARTURO/LocalPDF/releases/latest/download/local-pdf.html) (también está en [`dist/`](dist/)).
+1. **Descarga** [`local-pdf.html`](https://github.com/LITHIUMARTURO/LocalPDF/raw/main/dist/local-pdf.html): haz clic derecho en el enlace y elige «Guardar enlace como…». También puedes abrir [`dist/local-pdf.html`](dist/local-pdf.html) y pulsar el botón de descarga (*Download raw file*).
 2. **Ábrelo** con doble clic. Funciona desde `file://` en Chrome, Edge, Firefox y Safari actuales.
 3. **Arrastra** tus PDF a la ventana.
 
